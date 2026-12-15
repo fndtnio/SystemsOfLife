@@ -1,0 +1,44 @@
+# Build output and vendored caches
+dist/
+.langsrc/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Unreleased drafts and private working notes
+src/staging/
+*.org
+
+# Diagrams go public one at a time, once checked: git add -f src/diagrams/<file>
+# (a file stays tracked after that, so later edits need no -f)
+src/diagrams/
+
+# Third-party datasets: kept locally, not redistributed here
+src/data/
+
+# Deploy scripts carry production infrastructure identifiers (bucket,
+# distribution id, profile). Maintainer-local until this moves to CI.
+upload-site.sh
+clear-cache.sh
+*.local.sh
+
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Editor, OS and tool-local files
+.DS_Store
+*~
+\#*\#
+.\#*
+*.swp
+.idea/
+.vscode/
+.claude/settings.local.json
+CLAUDE.local.md

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% if page.title != site.title %}{{ page.title }} · {% endif %}{{ site.title }}</title>
+{% if site.description %}
+<meta name="description" content="{{ site.description }}">
+{% endif %}
+{% if site.author %}
+<meta name="author" content="{{ site.author }}">
+{% endif %}
+<link rel="stylesheet" href="{{ root }}assets/style.css">
+
+{# Cross-origin isolation, so interactive code cells and workers can run.
+   Must load before anything that needs SharedArrayBuffer. #}
+<script src="{{ root }}mini-coi.js"></script>
+
+{% if site.analytics_id %}
+{# Analytics lives here and only here — one tag, every page. #}
+<script async src="https://www.googletagmanager.com/gtag/js?id={{ site.analytics_id }}"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', '{{ site.analytics_id }}');
+</script>
+{% endif %}
+</head>
+<body>
+
+{% macro nav_list(entries) %}
+<ol class="nav-list">
+  {% for e in entries %}
+  <li class="nav-item{% if e.is_draft %} nav-item--draft{% endif %}">
+    {% if e.is_draft %}
+    <span class="nav-link nav-link--draft" title="not written yet">{{ e.title }}</span>
+    {% elif e.slug == page.slug %}
+    <a class="nav-link nav-link--current" href="{{ root }}{{ e.slug }}/" aria-current="page">
+      {% if e.number %}<span class="nav-num">{{ e.number }}</span>{% endif %}{{ e.title }}</a>
+    {% else %}
+    <a class="nav-link" href="{{ root }}{{ e.slug }}/">
+      {% if e.number %}<span class="nav-num">{{ e.number }}</span>{% endif %}{{ e.title }}</a>
+    {% endif %}
+    {% if e.children %}
+    {{ nav_list(e.children) }}
+    {% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% endmacro %}
+
+<input type="checkbox" id="nav-toggle" class="nav-toggle" hidden>
+<label for="nav-toggle" class="nav-button" aria-label="Table of contents">
+  <span></span><span></span><span></span>
+</label>
+
+<nav class="sidebar" aria-label="Table of contents">
+  <a class="site-title" href="{{ root }}">{{ site.title }}</a>
+  {% for section, entries in nav %}
+  {% if section %}
+  <h2 class="nav-section">{{ section }}</h2>
+  {% endif %}
+  {{ nav_list(entries) }}
+  {% endfor %}
+</nav>
+
+<div class="scrim"></div>
+
+<main class="page{% if page.meta.get('layout') == 'wide' %} page--wide{% endif %}">
+  <article class="content">
+    {{ page.html }}
+  </article>
+
+  <nav class="pager" aria-label="Chapter navigation">
+    {% if prev %}
+    <a class="pager-link pager-prev" href="{{ root }}{{ prev.slug }}/" rel="prev">
+      <span class="pager-dir">Previous</span>
+      <span class="pager-title">{{ prev.title }}</span>
+    </a>
+    {% else %}<span></span>{% endif %}
+    {% if next %}
+    <a class="pager-link pager-next" href="{{ root }}{{ next.slug }}/" rel="next">
+      <span class="pager-dir">Next</span>
+      <span class="pager-title">{{ next.title }}</span>
+    </a>
+    {% else %}<span></span>{% endif %}
+  </nav>
+
+  <footer class="footer">
+    {% if site.author %}{{ site.author }}{% endif %}
+  </footer>
+</main>
+
+<script>
+  // Left/right arrows page through chapters, as long as the reader is not
+  // typing into an embedded editor.
+  document.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    const go = e.key === 'ArrowLeft' ? 'prev' : e.key === 'ArrowRight' ? 'next' : null;
+    if (!go) return;
+    const link = document.querySelector(`a[rel="${go}"]`);
+    if (link) window.location.href = link.href;
+  });
+</script>
+</body>
+</html>

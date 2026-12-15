@@ -1,0 +1,380 @@
+/* ==========================================================================
+   System of Life
+   --------------------------------------------------------------------------
+   Built around one constraint the old theme fought: the diagrams are the
+   argument, they are dark, and they want to be wider than the prose. So the
+   content column is a breakout grid — text stays at a readable measure while
+   a figure can step out to a wider track — and every figure sits on a
+   deliberate dark panel in BOTH themes, so an embedded player reads as a
+   framed object rather than a hole punched in the page.
+   ========================================================================== */
+
+:root {
+  color-scheme: light dark;
+
+  --ink:        #1b1f27;
+  --ink-soft:   #545b68;
+  --ink-faint:  #858d9c;
+  --paper:      #fbfaf8;
+  --paper-2:    #f2f0ec;
+  --rule:       #e2ded7;
+  --accent:     #1D9E75;
+  --accent-2:   #7F77DD;
+
+  /* figures keep their own near-black surface in either theme */
+  --panel:      #0a0e1a;
+  --panel-edge: #1d2436;
+
+  /* The two knobs worth tuning. `measure` is the prose column; `wide` is how
+     far a figure may break out past it. Keep the gap between them modest —
+     too large and the prose reads as a narrow ribbon above a much wider
+     block, which is what a 34/54 split looked like. */
+  --measure:    41rem;          /* roughly 75 characters at this size */
+  --wide:       57rem;
+  --sidebar:    17.5rem;
+
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+  --sans:  system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mono:  ui-monospace, "SF Mono", SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink:       #e4e6ea;
+    --ink-soft:  #a8b0bd;
+    --ink-faint: #767f8f;
+    --paper:     #0e1219;
+    --paper-2:   #151a23;
+    --rule:      #252c38;
+    --accent:    #35c493;
+    --accent-2:  #9a94f0;
+    --panel-edge: #232a3c;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1.0625rem;
+  line-height: 1.68;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+}
+
+/* ---------------------------------------------------------------- sidebar */
+
+.sidebar {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--sidebar);
+  padding: 2rem 1.25rem 3rem;
+  padding-top: calc(2rem + env(safe-area-inset-top, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--paper-2);
+  border-inline-end: 1px solid var(--rule);
+  font-family: var(--sans);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.site-title {
+  display: block;
+  margin-bottom: 1.5rem;
+  font-family: var(--serif);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+  text-decoration: none;
+  letter-spacing: -0.01em;
+}
+.site-title:hover { color: var(--accent); }
+
+.nav-section {
+  margin: 1.75rem 0 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.nav-list { list-style: none; margin: 0; padding: 0; }
+.nav-list .nav-list { margin-inline-start: 0.75rem; }
+
+.nav-item { margin: 0.05rem 0; }
+
+.nav-link {
+  display: block;
+  padding: 0.28rem 0.5rem;
+  border-radius: 5px;
+  color: var(--ink-soft);
+  text-decoration: none;
+  transition: background 120ms, color 120ms;
+}
+.nav-link:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--ink); }
+
+.nav-link--current {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.nav-link--draft { color: var(--ink-faint); cursor: default; font-style: italic; }
+.nav-link--draft:hover { background: none; }
+
+.nav-num {
+  display: inline-block;
+  min-width: 1.85em;
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9em;
+}
+
+/* --------------------------------------------------------------- the page */
+
+.page {
+  margin-inline-start: var(--sidebar);
+  padding: 3.5rem 2rem 4rem;
+  padding-top: calc(3.5rem + env(safe-area-inset-top, 0px));
+}
+
+/* Breakout grid: normal flow sits in `text`, figures may claim `wide`. */
+.content {
+  display: grid;
+  grid-template-columns:
+    [full-start] minmax(1rem, 1fr)
+    [wide-start] minmax(0, calc((var(--wide) - var(--measure)) / 2))
+    [text-start] min(var(--measure), 100%) [text-end]
+    minmax(0, calc((var(--wide) - var(--measure)) / 2)) [wide-end]
+    minmax(1rem, 1fr) [full-end];
+}
+.content > * { grid-column: text; min-width: 0; }
+.page--wide .content > * { grid-column: wide; }
+
+/* ------------------------------------------------------------- typography */
+
+.content h1, .content h2, .content h3, .content h4 {
+  line-height: 1.22;
+  letter-spacing: -0.018em;
+  font-weight: 600;
+  scroll-margin-top: 1.5rem;
+}
+.content h1 { font-size: 2.05rem; margin: 0 0 1.75rem; }
+.content h2 { font-size: 1.45rem; margin: 3rem 0 0.85rem; }
+.content h3 { font-size: 1.17rem; margin: 2.25rem 0 0.6rem; }
+.content h4 { font-size: 1.02rem; margin: 1.75rem 0 0.5rem; color: var(--ink-soft); }
+
+.content p { margin: 0 0 1.15rem; }
+.content > p:first-of-type { font-size: 1.1em; color: var(--ink); }
+
+.content a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.content a:hover { color: var(--ink); }
+
+/* anchor permalinks, visible on hover only */
+.content .header-anchor {
+  margin-inline-start: 0.4em;
+  color: var(--ink-faint);
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.content h2:hover .header-anchor,
+.content h3:hover .header-anchor,
+.content h4:hover .header-anchor { opacity: 1; }
+
+.content blockquote {
+  margin: 1.6rem 0;
+  padding: 0.15rem 0 0.15rem 1.15rem;
+  border-inline-start: 2px solid var(--accent);
+  color: var(--ink-soft);
+  font-style: italic;
+}
+.content blockquote p:last-child { margin-bottom: 0; }
+
+.content ul, .content ol { margin: 0 0 1.15rem; padding-inline-start: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+
+.content hr { margin: 2.75rem 0; border: 0; border-top: 1px solid var(--rule); }
+
+.content img { max-width: 100%; height: auto; border-radius: 6px; }
+
+/* ------------------------------------------------------------------- code */
+
+.content code {
+  font-family: var(--mono);
+  font-size: 0.875em;
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 0.08em 0.32em;
+}
+
+.content pre {
+  margin: 1.5rem 0;
+  padding: 1rem 1.15rem;
+  background: var(--panel);
+  border: 1px solid var(--panel-edge);
+  border-radius: 8px;
+  overflow-x: auto;
+  line-height: 1.55;
+}
+.content pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: 0.8125rem;
+  color: #c9d1d9;
+}
+
+/* ------------------------------------------------------------------ table */
+
+.content table {
+  width: 100%;
+  margin: 1.5rem 0;
+  border-collapse: collapse;
+  font-family: var(--sans);
+  font-size: 0.875rem;
+}
+.content th, .content td {
+  padding: 0.55rem 0.7rem;
+  text-align: left;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: top;
+}
+.content th { font-weight: 600; color: var(--ink-soft); font-size: 0.8125rem; }
+
+/* --------------------------------------------------------------- diagrams */
+
+.diagram {
+  grid-column: wide;
+  margin: 2.25rem 0;
+  padding: 0;
+  background: var(--panel);
+  border: 1px solid var(--panel-edge);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.10), 0 8px 26px rgba(0,0,0,0.10);
+}
+
+.diagram iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: var(--panel);
+}
+
+.diagram figcaption {
+  padding: 0.7rem 1rem 0.85rem;
+  border-top: 1px solid var(--panel-edge);
+  color: #8b93a5;
+  font-family: var(--sans);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.diagram figcaption a { color: #9fb4d8; }
+
+/* A full-bleed escape hatch for a diagram that wants the whole width. */
+.diagram--full { grid-column: full; border-radius: 0; border-inline: 0; }
+
+/* ------------------------------------------------------------ pager/footer */
+
+.pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 4rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--rule);
+  font-family: var(--sans);
+}
+.page .pager, .page .footer { max-width: var(--wide); margin-inline: auto; }
+
+.pager-link {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  max-width: 46%;
+  text-decoration: none;
+  color: var(--ink-soft);
+}
+.pager-next { text-align: right; align-items: flex-end; }
+.pager-dir { font-size: 0.6875rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-faint); }
+.pager-title { font-size: 0.9375rem; color: var(--accent); }
+.pager-link:hover .pager-title { color: var(--ink); }
+
+.footer {
+  margin-top: 2.5rem;
+  color: var(--ink-faint);
+  font-family: var(--sans);
+  font-size: 0.75rem;
+}
+
+/* ------------------------------------------------------- responsive drawer */
+
+.nav-toggle, .nav-button, .scrim { display: none; }
+
+@media (max-width: 62rem) {
+  :root { --measure: 100%; }
+
+  .nav-button {
+    position: fixed;
+    top: calc(0.85rem + env(safe-area-inset-top, 0px));
+    left: 0.85rem;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0 0.6rem;
+    background: var(--paper-2);
+    border: 1px solid var(--rule);
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .nav-button span { display: block; height: 1.5px; background: var(--ink-soft); border-radius: 2px; }
+
+  .sidebar {
+    z-index: 50;
+    transform: translateX(-100%);
+    transition: transform 180ms ease;
+    box-shadow: 0 0 40px rgba(0,0,0,0.25);
+  }
+  .nav-toggle:checked ~ .sidebar { transform: none; }
+
+  .scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    display: block;
+    background: rgba(0,0,0,0.42);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms;
+  }
+  .nav-toggle:checked ~ .scrim { opacity: 1; pointer-events: auto; }
+
+  .page {
+    margin-inline-start: 0;
+    padding: 4.25rem 1.1rem 3rem;
+  }
+  .content { display: block; }
+  .diagram { margin-inline: -0.4rem; }
+}
+
+@media print {
+  .sidebar, .pager, .nav-button, .scrim { display: none; }
+  .page { margin: 0; padding: 0; }
+  body { background: #fff; color: #000; }
+}

@@ -1,0 +1,7 @@
+[site]
+title = "System of Life"
+author = "Jeremy Schwartz"
+description = "Biology, read as engineering."
+
+# Analytics is off by default. A release build turns it on by setting the
+# SOL_ANALYTICS_ID environment variable (see README, "Analytics").
