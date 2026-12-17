@@ -52,3 +52,39 @@ The book is not just about biology but modeling and capturing knowledge. It is a
 
 With that preamble out of the way, let's get into it.
 
+The focus of this book is the organism. The human person. We will discuss DNA, RNA and other fun things. The mitochondria is the power house of the cell. 
+
+But in the same ways I wouldn't write about buildings starting with details on plumbing. DNA, RNA and friends are really cool and important, but we don't live and think purely because of them. 
+
+There is no organism that just spits out DNA strands just for the hell of it. Why we exist at all is a question beyond the scope of this book, but it does seem like there is a driving agency to all of this. Maybe it is just the fact that a organism that just spit out DNA
+would probably die pretty quickly. It would first need to find more food to fuel its DNA world dominating desires. That in turn would then lead to needing ways of acquiring more food. Which then would require better ways to navigate the world.
+
+So my point is the tools and mechanisms build up higher level systems that in turn affect the lower level systems. 
+
+Each layer lets another system exists, http lets memes exist, and then can exert pressure on each other. The bottom has constraints and boundary conditions, but the layer above can exert pressure to change.
+
+HTTP a protocol that in no ways was created to with the idea of sharing cat pictures was updated to help make that better. Streaming features
+were added to the protocol to make it better to share media files. So a system like the web, that doesn't "exist" at the level of HTTP forced a change to support the higher level system of the web.
+
+The systems are all where the fun things exist, and where I think modern biology has not done a good job of diving into. Especially
+when it comes to medicine. Many diseases are not just one thing but a system failure. Like the radio we have tools that can work
+on a component but can't solve a problem with tuning. 
+
+For example diabetes. Type 1 is more of the first part. The cells that make insulin are lost. So the body can't produce insulin. So
+we can give some of the missing insulin.
+
+Type 2 on the other hand, is a feedback loop. Various cells respond less and less in insulin, causing a feedback loop to produce more which then over time causes the system to fail. 
+
+The main way we are going to look at this is through the lens of the cell and how they interact with each other to build and maintain a thing we call a human.
+
+# A cell functionally
+
+There is a lot of places to start discussing biology. We can go the whole DNA route, but the point of this book is that what we really care about is the higher level systems. Those higher level systems are built of the platform we call cells.
+
+We are going to look at the wonders of a human cell. What it can do.
+
+
+# Where we are going
+
+We are going to tour the human body through the lens of how:
+- something builds itself, keeps itself running, defends itself, breaks and wears out. 
