@@ -25,6 +25,11 @@ upload-site.sh
 clear-cache.sh
 *.local.sh
 
+# Personal writing tools, not shared for now
+/cleanup.py
+/commit.sh
+/tests/test_cleanup.py
+
 # Secrets and credentials
 .env
 .env.*

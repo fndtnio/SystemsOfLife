@@ -72,7 +72,7 @@ As well as all of everything is just a collection of cells. Even if there was a 
 
 Development is progressive construction and restriction of reachable state space.
 
-What's missing from DNA is not the knowledge of how to build the components but the sequencing.
+DNA knows how to make every part. The order of the build is written nowhere.
 
 ## Werdenfaltung
 
