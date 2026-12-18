@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Descent — the reachable space, narrowing</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #0a0e1a; overflow: hidden;
+    font-family: 'Georgia', serif; color: #c9d1d9;
+  }
+  #canvas-container { position: absolute; inset: 0; }
+  .lab {
+    position: absolute; z-index: 5; pointer-events: none;
+    font-family: 'Courier New', monospace; font-size: 12px;
+    letter-spacing: 0.09em; white-space: nowrap;
+    transform: translate(-50%, -50%); opacity: 0;
+    text-shadow: 0 0 5px #0a0e1a, 0 0 9px #0a0e1a, 0 0 15px #0a0e1a;
+    transition: opacity 240ms linear;
+  }
+  #controls {
+    position: absolute; bottom: 16px; left: 18px; z-index: 10;
+    display: flex; gap: 8px; align-items: center;
+  }
+  button {
+    background: rgba(30, 38, 56, 0.8); color: #c9d1d9;
+    border: 1px solid #3d4558; padding: 7px 13px;
+    font-family: 'Courier New', monospace; font-size: 11px;
+    letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer;
+  }
+  button:hover { background: rgba(50, 60, 82, 0.9); border-color: #5a6478; }
+  #scrub {
+    width: 190px; accent-color: #8892b0; cursor: pointer;
+    background: transparent;
+  }
+</style>
+</head>
+<body>
+<div id="canvas-container"></div>
+<div id="controls">
+  <button id="replay-btn">Replay</button>
+  <button id="pause-btn">Pause</button>
+  <input id="scrub" type="range" min="0" max="1" step="0.001" value="0">
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ===========================================================================
+// DESCENT — development as progressive RESTRICTION of reachable state space,
+// laid out so the whole history stays on screen.
+//
+// Every node is a BALL: a region of state space, not a point. The trunk is
+// the path actually taken; the side branches are regions that were entered by
+// some cells and then went no further. They do not disappear — they sit there,
+// dimmed, holding the cells stranded in them. That is the part worth seeing:
+// what you are looking at by the end is not a route, it is a record.
+//
+// Nothing here is a command. No ball says "build a mouth". A ball is simply
+// where a cell can still get to, and the reason the molar ball exists at all
+// is that a long series of earlier balls were entered in a particular order.
+// ===========================================================================
+
+// ---- the tree ------------------------------------------------------------
+// Hand-placed for legibility: x carries time, so the eye reads left to right.
+// `taken` marks the trunk. Only taken nodes have children, because a region
+// you never entered never got the chance to develop an interior.
+const NODES = [
+  // level 0 — everything still possible
+  { p: [-10.4,  0.6,  0.0], r: 2.95, parent: -1, taken: true,  name: 'everything still possible' },
+  // level 1
+  { p: [ -4.9,  1.9,  0.7], r: 1.85, parent: 0,  taken: true,  name: 'head' },
+  { p: [ -6.2, -3.6, -1.9], r: 1.65, parent: 0,  taken: false },
+  { p: [ -5.4,  5.9, -2.1], r: 1.55, parent: 0,  taken: false },
+  // level 2
+  { p: [  0.5,  0.3,  1.0], r: 1.24, parent: 1,  taken: true,  name: 'mouth' },
+  { p: [ -0.4,  4.7, -0.7], r: 1.14, parent: 1,  taken: false },
+  { p: [  0.1, -2.9, -1.7], r: 1.14, parent: 1,  taken: false },
+  // level 3
+  { p: [  5.0, -1.4,  0.8], r: 0.86, parent: 4,  taken: true,  name: 'tooth' },
+  { p: [  4.6,  2.3,  1.5], r: 0.78, parent: 4,  taken: false },
+  { p: [  4.4,  0.1, -1.9], r: 0.78, parent: 4,  taken: false },
+  // level 4
+  { p: [  8.6, -3.0,  0.4], r: 0.56, parent: 7,  taken: true,  name: 'molar' },
+  { p: [  8.2, -0.6, -1.0], r: 0.52, parent: 7,  taken: false }
+];
+
+const TAKEN_COL = [0x8FB8FF, 0x7F77DD, 0x1D9E75, 0xEF9F27, 0xE85A8E];
+const SIDE_COL  = 0x49546e;
+const N_POINTS  = 1250;
+const TRUNK_BIAS = 0.58;          // share of arrivals that keep going
+const PER = 4.0;                  // seconds per branching event
+const LEVELS = 5;
+const LOOP = 2.0 + PER * (LEVELS - 1) + 4.0;
+
+// ---- deterministic noise -------------------------------------------------
+let _s = 20260909;
+const rnd = () => { _s = (_s * 1664525 + 1013904223) >>> 0; return _s / 4294967296; };
+const inBall = (r) => {
+  let x, y, z, d;
+  do { x = rnd() * 2 - 1; y = rnd() * 2 - 1; z = rnd() * 2 - 1; d = x * x + y * y + z * z; }
+  while (d > 1 || d < 1e-6);
+  const s = Math.cbrt(rnd()) / Math.sqrt(d);
+  return new THREE.Vector3(x * s * r, y * s * r, z * s * r);
+};
+const smooth = (t, a, b) => {
+  if (t <= a) return 0;
+  if (t >= b) return 1;
+  const u = (t - a) / (b - a);
+  return u * u * (3 - 2 * u);
+};
+
+// ---- derive structure ----------------------------------------------------
+NODES.forEach((n, i) => {
+  n.i = i;
+  n.pos = new THREE.Vector3(...n.p);
+  n.level = 0;
+  for (let q = n; q.parent >= 0; q = NODES[q.parent]) n.level++;
+  n.children = [];
+});
+NODES.forEach(n => { if (n.parent >= 0) NODES[n.parent].children.push(n.i); });
+NODES.forEach(n => {
+  n.color = new THREE.Color(n.taken ? TAKEN_COL[n.level] : SIDE_COL);
+  // when this node is entered, in seconds
+  n.tIn = 2.0 + (n.level - 1) * PER;
+});
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0e1a);
+const container = document.getElementById('canvas-container');
+
+// frame the whole tree, whatever the iframe's shape
+const bounds = new THREE.Box3();
+NODES.forEach(n => bounds.expandByPoint(
+  n.pos.clone().addScalar(n.r)).expandByPoint(n.pos.clone().addScalar(-n.r)));
+const mid = bounds.getCenter(new THREE.Vector3());
+const size = bounds.getSize(new THREE.Vector3());
+
+let aspect = window.innerWidth / window.innerHeight;
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
+function fit() {
+  aspect = window.innerWidth / window.innerHeight;
+  const need = Math.max(size.y * 1.22, (size.x * 1.10) / aspect);
+  camera.left = -need * aspect / 2; camera.right = need * aspect / 2;
+  camera.top = need / 2; camera.bottom = -need / 2;
+  camera.updateProjectionMatrix();
+}
+fit();
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+container.appendChild(renderer.domElement);
+
+const root = new THREE.Group();
+root.position.copy(mid).multiplyScalar(-1);
+scene.add(root);
+
+// ---- shells: one translucent region per node -----------------------------
+NODES.forEach(n => {
+  const wire = new THREE.LineSegments(
+    new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(n.r, 2)),
+    new THREE.LineBasicMaterial({ color: n.color, transparent: true, opacity: 0, depthWrite: false })
+  );
+  wire.position.copy(n.pos);
+  root.add(wire);
+
+  const skin = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(n.r, 3),
+    new THREE.MeshBasicMaterial({
+      color: n.color, transparent: true, opacity: 0,
+      depthWrite: false, side: THREE.DoubleSide
+    })
+  );
+  skin.position.copy(n.pos);
+  root.add(skin);
+
+  n.wire = wire; n.skin = skin;
+});
+
+// ---- flow curves: parent region -> child region --------------------------
+NODES.forEach(n => {
+  if (n.parent < 0) return;
+  const a = NODES[n.parent].pos, b = n.pos;
+  const mid2 = a.clone().lerp(b, 0.5);
+  mid2.y += (b.y - a.y) * 0.18 + 0.5;
+  const curve = new THREE.CatmullRomCurve3([a, mid2, b]);
+  const line = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(curve.getPoints(48)),
+    new THREE.LineBasicMaterial({ color: n.color, transparent: true, opacity: 0, depthWrite: false })
+  );
+  root.add(line);
+  n.line = line;
+});
+
+// ---- particles -----------------------------------------------------------
+// Each particle walks the tree: at every branching it picks a child, and only
+// the ones that pick the trunk get to carry on. The rest stop where they are
+// and stay visible — the branch keeps them.
+const paths = [];      // per particle: array of node indices
+const offs = [];       // per particle: jitter inside each node it occupies
+for (let i = 0; i < N_POINTS; i++) {
+  const path = [0];
+  const off = [inBall(NODES[0].r * 0.94)];
+  let cur = 0;
+  while (NODES[cur].children.length) {
+    const kids = NODES[cur].children;
+    const trunk = kids.find(k => NODES[k].taken);
+    const pick = rnd() < TRUNK_BIAS ? trunk : kids[Math.floor(rnd() * kids.length)];
+    path.push(pick);
+    off.push(inBall(NODES[pick].r * 0.94));
+    if (!NODES[pick].taken) break;      // a side region has no interior to enter
+    cur = pick;
+  }
+  paths.push(path); offs.push(off);
+}
+
+const geom = new THREE.BufferGeometry();
+const pos = new Float32Array(N_POINTS * 3);
+const col = new Float32Array(N_POINTS * 3);
+const psz = new Float32Array(N_POINTS);
+for (let i = 0; i < N_POINTS; i++) psz[i] = 2.2 + rnd() * 2.0;
+geom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+geom.setAttribute('color', new THREE.BufferAttribute(col, 3));
+geom.setAttribute('psize', new THREE.BufferAttribute(psz, 1));
+
+// Custom shader: gl_PointSize in PIXELS. PointsMaterial's sizeAttenuation is
+// perspective-only, so under this orthographic camera it silently makes size
+// mean pixels anyway — better to say so explicitly and control the falloff.
+const cloud = new THREE.Points(geom, new THREE.ShaderMaterial({
+  vertexColors: true, transparent: true, depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  uniforms: { uScale: { value: 1 } },
+  vertexShader: `
+    attribute float psize;
+    varying vec3 vColor;
+    uniform float uScale;
+    void main() {
+      vColor = color;
+      gl_PointSize = psize * uScale;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: `
+    varying vec3 vColor;
+    void main() {
+      vec2 d = gl_PointCoord - 0.5;
+      float r = length(d);
+      if (r > 0.5) discard;
+      gl_FragColor = vec4(vColor, smoothstep(0.5, 0.05, r));
+    }`
+}));
+root.add(cloud);
+
+// ---- labels --------------------------------------------------------------
+NODES.forEach(n => {
+  if (!n.name) return;
+  const el = document.createElement('div');
+  el.className = 'lab';
+  el.textContent = n.name;
+  el.style.color = '#' + n.color.getHexString();
+  document.body.appendChild(el);
+  n.el = el;
+});
+
+const cTmp = new THREE.Color(), pTmp = new THREE.Vector3(), qTmp = new THREE.Vector3();
+
+function frame(t) {
+  if (!Number.isFinite(t) || t < 0) t = 0;
+
+  // ---- regions and their connections appear as they are entered ----------
+  NODES.forEach(n => {
+    const on = smooth(t, n.tIn - 0.5, n.tIn + 0.9);
+    // once the trunk has moved past, a side region dims but is never removed
+    const stale = n.taken ? 0 : smooth(t, n.tIn + PER * 0.9, n.tIn + PER * 1.9);
+    const live = on * (1 - stale * 0.62);
+    n.wire.material.opacity = live * (n.taken ? 0.30 : 0.17);
+    n.skin.material.opacity = live * (n.taken ? 0.055 : 0.030);
+    if (n.line) n.line.material.opacity = on * (n.taken ? 0.42 : 0.16) * (1 - stale * 0.55);
+    n._live = live;
+  });
+
+  // ---- particles ---------------------------------------------------------
+  for (let i = 0; i < N_POINTS; i++) {
+    const path = paths[i], off = offs[i];
+    // how far along its own path this particle has travelled
+    let seg = 0, f = 0;
+    for (let k = 0; k < path.length - 1; k++) {
+      const tIn = NODES[path[k + 1]].tIn;
+      const a = smooth(t, tIn - 1.5, tIn + 0.6);
+      if (a > 0) { seg = k; f = a; }
+      if (a < 1) break;
+    }
+    const from = NODES[path[seg]], to = NODES[path[Math.min(seg + 1, path.length - 1)]];
+    pTmp.copy(from.pos).add(off[seg]);
+    if (to !== from) {
+      qTmp.copy(to.pos).add(off[Math.min(seg + 1, off.length - 1)]);
+      // arc the crossing slightly so migration reads as movement, not teleport
+      pTmp.lerp(qTmp, f);
+      pTmp.y += Math.sin(f * Math.PI) * 0.55;
+    }
+    const i3 = i * 3;
+    pos[i3] = pTmp.x; pos[i3 + 1] = pTmp.y; pos[i3 + 2] = pTmp.z;
+
+    // colour of wherever it currently is
+    const here = f > 0.5 ? to : from;
+    cTmp.copy(here.color);
+    if (!here.taken) cTmp.lerp(cTmp.clone().multiplyScalar(0.55), smooth(t, here.tIn + PER, here.tIn + PER * 2));
+    col[i3] = cTmp.r; col[i3 + 1] = cTmp.g; col[i3 + 2] = cTmp.b;
+  }
+  geom.attributes.position.needsUpdate = true;
+  geom.attributes.color.needsUpdate = true;
+
+  // ---- labels, added once a region has actually been entered -------------
+  NODES.forEach(n => {
+    if (!n.el) return;
+    const vis = smooth(t, n.tIn + 0.5, n.tIn + 1.4);
+    if (vis <= 0.02) { n.el.style.opacity = 0; return; }
+    const v = n.pos.clone().add(root.position).project(camera);
+    n.el.style.left = ((v.x * 0.5 + 0.5) * window.innerWidth) + 'px';
+    n.el.style.top = ((-v.y * 0.5 + 0.5) * window.innerHeight - n.r * 16 - 12) + 'px';
+    n.el.style.opacity = vis * 0.92;
+  });
+
+  const out = smooth(t, LOOP - 1.2, LOOP);
+  cloud.material.uniforms.uScale.value = (0.35 + 0.65 * smooth(t, 0, 1.2)) * (1 - out);
+  if (out > 0) NODES.forEach(n => {
+    n.wire.material.opacity *= (1 - out);
+    n.skin.material.opacity *= (1 - out);
+    if (n.line) n.line.material.opacity *= (1 - out);
+    if (n.el) n.el.style.opacity = (parseFloat(n.el.style.opacity) || 0) * (1 - out);
+  });
+}
+
+// ---- run loop ------------------------------------------------------------
+let clockT = 0, last = performance.now(), paused = false, drift = 0;
+const scrub = document.getElementById('scrub');
+document.getElementById('replay-btn').onclick = () => { clockT = 0; };
+document.getElementById('pause-btn').onclick = (e) => {
+  paused = !paused; e.target.textContent = paused ? 'Resume' : 'Pause';
+};
+scrub.oninput = (e) => {
+  clockT = parseFloat(e.target.value) * LOOP;
+  paused = true;
+  document.getElementById('pause-btn').textContent = 'Resume';
+};
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  let dt = (now - last) / 1000;
+  if (!Number.isFinite(dt) || dt < 0) dt = 0;
+  dt = Math.min(0.05, dt);
+  last = now;
+  if (!paused) {
+    clockT += dt;
+    if (clockT > LOOP) clockT = 0;
+    scrub.value = (clockT / LOOP).toFixed(3);
+  }
+
+  frame(clockT);
+
+  // a slow sway rather than a full orbit: the layout is meant to be read
+  drift += dt * 0.16;
+  const R = 30;
+  const a = 0.62 + Math.sin(drift) * 0.30;
+  camera.position.set(Math.sin(a) * R, 6.5 + Math.sin(drift * 0.7) * 2.0, Math.cos(a) * R);
+  camera.lookAt(0, 0, 0);
+
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(animate);
+
+window.addEventListener('resize', () => {
+  fit();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>

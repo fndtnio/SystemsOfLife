@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Werdenfaltung — a growing field of cells</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: #0a0e1a;
+    overflow: hidden;
+    font-family: 'Georgia', serif;
+    color: #c9d1d9;
+  }
+  #canvas-container {
+    position: absolute;
+    inset: 0;
+  }
+  #controls {
+    position: absolute;
+    bottom: 20px;
+    left: 20px;
+    z-index: 10;
+    display: flex;
+    gap: 8px;
+    pointer-events: auto;
+  }
+  button {
+    background: rgba(30, 38, 56, 0.8);
+    color: #c9d1d9;
+    border: 1px solid #3d4558;
+    padding: 8px 14px;
+    font-family: 'Courier New', monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  button:hover {
+    background: rgba(50, 60, 82, 0.9);
+    border-color: #5a6478;
+  }
+  #counter {
+    position: absolute;
+    bottom: 20px;
+    right: 20px;
+    z-index: 10;
+    font-family: 'Courier New', monospace;
+    font-size: 11px;
+    color: #7d8590;
+    letter-spacing: 0.08em;
+    text-align: right;
+  }
+  #counter span {
+    color: #e6e9ef;
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+<div id="canvas-container"></div>
+<div id="controls">
+  <button id="reset-btn">Reset</button>
+  <button id="pause-btn">Pause</button>
+  <button id="speed-btn">Speed: 1x</button>
+</div>
+<div id="counter">
+  Cells: <span id="cell-count">0</span><br>
+  Tick: <span id="tick-count">0</span>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.module.js"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ============================================================
+// Werdenfaltung visualization
+// Hex grid growing outward; cells signal neighbors; fate emerges.
+// ============================================================
+
+const container = document.getElementById('canvas-container');
+
+// Scene / camera / renderer
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0e1a);
+scene.fog = new THREE.Fog(0x0a0e1a, 30, 80);
+
+const aspect = window.innerWidth / window.innerHeight;
+const frustumSize = 30;
+const camera = new THREE.OrthographicCamera(
+  -frustumSize * aspect / 2, frustumSize * aspect / 2,
+  frustumSize / 2, -frustumSize / 2,
+  0.1, 1000
+);
+// Isometric angles
+camera.position.set(30, 30, 30);
+camera.lookAt(0, 0, 0);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+container.appendChild(renderer.domElement);
+
+// Lighting
+const ambient = new THREE.AmbientLight(0xffffff, 0.35);
+scene.add(ambient);
+const keyLight = new THREE.DirectionalLight(0xfff4e0, 0.9);
+keyLight.position.set(10, 20, 10);
+scene.add(keyLight);
+const rimLight = new THREE.DirectionalLight(0x6a8cbb, 0.4);
+rimLight.position.set(-10, 10, -10);
+scene.add(rimLight);
+
+// ============================================================
+// Hex grid math (axial coordinates q, r)
+// ============================================================
+const HEX_SIZE = 1.0;
+const HEX_HEIGHT = 0.3;
+
+function hexToWorld(q, r) {
+  // Pointy-top hex coords
+  const x = HEX_SIZE * Math.sqrt(3) * (q + r / 2);
+  const z = HEX_SIZE * 1.5 * r;
+  return { x, z };
+}
+
+function hexKey(q, r) { return `${q},${r}`; }
+
+const HEX_NEIGHBORS = [
+  [1, 0], [-1, 0],
+  [0, 1], [0, -1],
+  [1, -1], [-1, 1]
+];
+
+function neighbors(q, r) {
+  return HEX_NEIGHBORS.map(([dq, dr]) => [q + dq, r + dr]);
+}
+
+// ============================================================
+// Cell fate system
+// Each cell has a "software state" (morphogen readings) that
+// depends on its neighbors' signals. Fate emerges from position.
+// ============================================================
+const FATE_COLORS = {
+  founder: new THREE.Color(0xe8c547),
+  ectoderm: new THREE.Color(0x5ab4e8),
+  mesoderm: new THREE.Color(0xe85a8e),
+  endoderm: new THREE.Color(0x6ee85a),
+  boundary: new THREE.Color(0xb47de8),
+  unspecified: new THREE.Color(0x4a5068)
+};
+
+// The load-bearing rule. A fate is not an endpoint — it is the thing that
+// puts a NEW SIGNAL into the world. The founder emits A. A cell that becomes
+// ectoderm begins emitting B; a cell that becomes mesoderm begins emitting C.
+// So B does not exist until ectoderm appears, and C does not exist until
+// mesoderm does — which means endoderm is UNREACHABLE at t=0 and becomes
+// reachable only because the field built the thing that unlocks it.
+// That is the difference between positional information and Werdenfaltung:
+// the outcome space is not pre-enumerated, it is opened by what has happened.
+const FATE_EMITS = {
+  ectoderm: { m: 'B', strength: 0.60 },
+  mesoderm: { m: 'C', strength: 0.55 }
+};
+
+// Chromatin. Once a cell has held a fate this many ticks it stops listening —
+// the door closes, and later signals cannot move it. Two cells can therefore
+// hear the same thing and answer differently, purely because of when it came.
+const COMMIT_TICKS = 4;
+
+// A cell needs to hear a signal this strongly before it will commit to the
+// fate that signal implies; below it, it reads as a mixed message (boundary).
+const FATE_THRESHOLD = 0.06;
+
+// Cells store: {q, r, age, fate, mesh, tower, signalStrength, morphogens}
+const cells = new Map();
+let tick = 0;
+
+function createHexGeometry() {
+  const shape = new THREE.Shape();
+  const angleOffset = Math.PI / 6; // pointy-top
+  for (let i = 0; i < 6; i++) {
+    const angle = angleOffset + (Math.PI / 3) * i;
+    const x = HEX_SIZE * 0.95 * Math.cos(angle);
+    const y = HEX_SIZE * 0.95 * Math.sin(angle);
+    if (i === 0) shape.moveTo(x, y); else shape.lineTo(x, y);
+  }
+  shape.closePath();
+  const geom = new THREE.ExtrudeGeometry(shape, {
+    depth: HEX_HEIGHT,
+    bevelEnabled: true,
+    bevelThickness: 0.03,
+    bevelSize: 0.03,
+    bevelSegments: 2
+  });
+  geom.rotateX(-Math.PI / 2);
+  return geom;
+}
+
+const HEX_GEOMETRY = createHexGeometry();
+const TOWER_BASE_GEOM = new THREE.CylinderGeometry(0.08, 0.12, 0.5, 6);
+const TOWER_TOP_GEOM = new THREE.ConeGeometry(0.1, 0.3, 6);
+
+function addCell(q, r, fate = 'unspecified', isFounder = false) {
+  const key = hexKey(q, r);
+  if (cells.has(key)) return cells.get(key);
+
+  const { x, z } = hexToWorld(q, r);
+  const color = FATE_COLORS[fate].clone();
+  const material = new THREE.MeshStandardMaterial({
+    color,
+    metalness: 0.15,
+    roughness: 0.6,
+    emissive: color.clone().multiplyScalar(0.15)
+  });
+  const mesh = new THREE.Mesh(HEX_GEOMETRY, material);
+  mesh.position.set(x, 0, z);
+  mesh.scale.set(0.01, 0.01, 0.01); // animate in
+  scene.add(mesh);
+
+  // Tower on top (unique material per cell so flashes don't bleed)
+  const towerGroup = new THREE.Group();
+  const towerMat = new THREE.MeshStandardMaterial({
+    color: 0x8a92a8,
+    metalness: 0.6,
+    roughness: 0.4,
+    emissive: 0x000000
+  });
+  const base = new THREE.Mesh(TOWER_BASE_GEOM, towerMat);
+  base.position.y = 0.25;
+  towerGroup.add(base);
+  const top = new THREE.Mesh(TOWER_TOP_GEOM, towerMat);
+  top.position.y = 0.65;
+  towerGroup.add(top);
+  towerGroup.position.set(x, HEX_HEIGHT, z);
+  towerGroup.scale.set(0.01, 0.01, 0.01);
+  scene.add(towerGroup);
+
+  const cell = {
+    q, r, key,
+    fate, isFounder,
+    age: 0,
+    mesh, towerGroup, towerMat,
+    material,
+    spawnTime: performance.now(),
+    morphogens: { A: 0, B: 0, C: 0 }, // what this cell holds
+    heard: { A: 0, B: 0, C: 0 },      // what its neighbours are telling it
+    pulsePhase: Math.random() * Math.PI * 2,
+    targetColor: color.clone(),
+    currentColor: color.clone(),
+    // What this cell puts back into the world, once it has become something.
+    // null until it commits to a fate that emits — see FATE_EMITS.
+    emits: null,
+    fateHeld: 0,      // ticks the current fate has survived
+    committed: false, // chromatin closed: no longer listening
+    // Signal broadcasting — a ring is drawn for cells that are actually
+    // emitting, so what you see IS what is driving the field.
+    nextBroadcastTime: performance.now() + 1500 + Math.random() * 1000,
+    broadcastInterval: 3500 + Math.random() * 1500 // varies per cell
+  };
+
+  if (isFounder) {
+    cell.morphogens.A = 1.0; // founder emits morphogen A
+  }
+
+  cells.set(key, cell);
+  return cell;
+}
+
+// ============================================================
+// Signal blast system
+// A handful of cells periodically fire visible ripples outward,
+// showing the communication layer of Werdenfaltung.
+// ============================================================
+const activeBlasts = []; // { mesh, originCell, startTime, duration, color, material }
+const MAX_ACTIVE_BLASTS = 8; // cap for readability
+const BLAST_DURATION = 2200; // ms for a ripple to fully expand and fade
+const BLAST_MAX_RADIUS = 6.5; // world units
+
+// Reusable ring geometry (thin torus-like ring, rendered flat)
+const BLAST_RING_GEOM = new THREE.RingGeometry(0.95, 1.0, 48);
+
+function fireSignalBlast(cell, now) {
+  if (activeBlasts.length >= MAX_ACTIVE_BLASTS) return;
+
+  const { x, z } = hexToWorld(cell.q, cell.r);
+  const blastColor = cell.targetColor.clone();
+
+  const material = new THREE.MeshBasicMaterial({
+    color: blastColor,
+    transparent: true,
+    opacity: 0.9,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const mesh = new THREE.Mesh(BLAST_RING_GEOM, material);
+  mesh.rotation.x = -Math.PI / 2;
+  // Origin at the top of the tower
+  mesh.position.set(x, HEX_HEIGHT + 0.95, z);
+  mesh.scale.set(0.3, 0.3, 1);
+  scene.add(mesh);
+
+  // Secondary inner ring for a subtle "double wave" feel
+  const innerMat = new THREE.MeshBasicMaterial({
+    color: blastColor,
+    transparent: true,
+    opacity: 0.5,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const innerMesh = new THREE.Mesh(BLAST_RING_GEOM, innerMat);
+  innerMesh.rotation.x = -Math.PI / 2;
+  innerMesh.position.set(x, HEX_HEIGHT + 0.95, z);
+  innerMesh.scale.set(0.3, 0.3, 1);
+  scene.add(innerMesh);
+
+  activeBlasts.push({
+    meshes: [mesh, innerMesh],
+    materials: [material, innerMat],
+    startTime: now,
+    duration: BLAST_DURATION,
+    color: blastColor,
+    originX: x,
+    originZ: z
+  });
+
+  // Brief tower flash on the broadcasting cell
+  cell.towerFlashUntil = now + 250;
+}
+
+function updateBlasts(now) {
+  for (let i = activeBlasts.length - 1; i >= 0; i--) {
+    const b = activeBlasts[i];
+    const t = (now - b.startTime) / b.duration; // 0..1
+    if (t >= 1) {
+      for (const m of b.meshes) scene.remove(m);
+      for (const mat of b.materials) mat.dispose();
+      activeBlasts.splice(i, 1);
+      continue;
+    }
+
+    // Outer ring: expands full distance, fades out
+    const outerRadius = 0.3 + t * BLAST_MAX_RADIUS;
+    b.meshes[0].scale.set(outerRadius, outerRadius, 1);
+    b.materials[0].opacity = (1 - t) * (1 - t) * 0.85;
+
+    // Inner ring: slightly delayed, smaller, creates doubled-wave feel
+    const innerT = Math.max(0, t - 0.12);
+    const innerRadius = 0.3 + innerT * BLAST_MAX_RADIUS * 0.85;
+    b.meshes[1].scale.set(innerRadius, innerRadius, 1);
+    b.materials[1].opacity = (1 - t) * 0.45;
+  }
+}
+
+// A ring is drawn only for cells that are ACTUALLY emitting a morphogen —
+// the founder, and any cell whose fate made it a source. The rings are a
+// readout of the real signal layer, not decoration laid over it: if you see
+// a ring, that cell is changing what its neighbors can become.
+function maybeFireBroadcasts(now) {
+  for (const [, cell] of cells) {
+    if (!cell.isFounder && !cell.emits) continue;
+    if (cell.age < 2) continue;
+    if (now < cell.nextBroadcastTime) continue;
+
+    fireSignalBlast(cell, now);
+    cell.nextBroadcastTime = now + cell.broadcastInterval;
+  }
+}
+
+
+// Each tick:
+//  1. Morphogens diffuse from neighbors (with decay).
+//  2. Cells on the edge occasionally spawn new neighbors.
+//  3. Fate is determined by morphogen readings (French flag model).
+// ============================================================
+function stepSimulation() {
+  tick++;
+
+  // 1. Diffuse morphogens
+  const newMorphogens = new Map();
+  for (const [key, cell] of cells) {
+    const reading = { A: 0, B: 0, C: 0 };
+    let count = 0;
+    for (const [nq, nr] of neighbors(cell.q, cell.r)) {
+      const nKey = hexKey(nq, nr);
+      const neighbor = cells.get(nKey);
+      if (neighbor) {
+        reading.A += neighbor.morphogens.A;
+        reading.B += neighbor.morphogens.B;
+        reading.C += neighbor.morphogens.C;
+        count++;
+      }
+    }
+    if (count > 0) {
+      reading.A /= count;
+      reading.B /= count;
+      reading.C /= count;
+    }
+    // What this cell HEARS — the neighbour average, excluding its own output.
+    // Fate is judged on this, not on the cell's own concentration: a cell that
+    // emits B must not read its own B and conclude something about itself, or
+    // every emitter instantly disqualifies its own fate and the field oscillates.
+    cell.heard = reading;
+
+    // Mix: keep some of own, take some from neighbors, decay.
+    const keep = 0.6, take = 0.35, decay = 0.99;
+    newMorphogens.set(key, {
+      A: (cell.morphogens.A * keep + reading.A * take) * decay,
+      B: (cell.morphogens.B * keep + reading.B * take) * decay,
+      C: (cell.morphogens.C * keep + reading.C * take) * decay
+    });
+  }
+
+  // Emission. The founder emits A forever — that is the only signal given to
+  // this world for free. Every other signal in the field is here because some
+  // cell BECAME something that emits it. Nothing is keyed to distance from the
+  // origin: the geometry is a consequence, not the cause.
+  for (const [key, cell] of cells) {
+    const m = newMorphogens.get(key);
+    if (cell.isFounder) m.A = 1.0;
+    if (cell.emits) m[cell.emits.m] = Math.max(m[cell.emits.m], cell.emits.strength);
+    cell.morphogens = m;
+    cell.age++;
+  }
+
+  // 2. Determine fate from morphogen readings
+  for (const [key, cell] of cells) {
+    if (cell.isFounder) continue;
+    if (cell.committed) continue; // the door closed; this cell is done listening
+    // Judged on what it hears, not on what it is emitting.
+    const { A, B, C } = cell.heard;
+    const total = A + B + C;
+
+    let newFate = 'unspecified';
+    if (total < 0.05) {
+      newFate = 'unspecified';                       // nothing has reached it yet
+    } else if (A > B && A > C && A > FATE_THRESHOLD) {
+      newFate = 'ectoderm';                          // hears the founder
+    } else if (B > A && B > C && B > FATE_THRESHOLD) {
+      newFate = 'mesoderm';                          // hears what ectoderm made
+    } else if (C > A && C > B && C > FATE_THRESHOLD) {
+      newFate = 'endoderm';                          // hears what mesoderm made
+    } else {
+      newFate = 'boundary';                          // a mixed message
+    }
+
+    if (newFate !== cell.fate && cell.age > 2) {
+      // Becoming something is an ACT: it changes what this cell puts into
+      // the world, and therefore what its neighbors can become next.
+      cell.fate = newFate;
+      cell.targetColor = FATE_COLORS[newFate].clone();
+      cell.fateHeld = 0;
+      cell.emits = FATE_EMITS[newFate] || null;
+    } else if (newFate === cell.fate && cell.fate !== 'unspecified') {
+      cell.fateHeld++;
+      if (cell.fateHeld >= COMMIT_TICKS) cell.committed = true;
+    }
+  }
+
+  // 3. Growth: edge cells may spawn new neighbors
+  const toAdd = [];
+  const maxRadius = 9;
+  for (const [key, cell] of cells) {
+    if (cell.age < 3) continue; // wait before reproducing
+    for (const [nq, nr] of neighbors(cell.q, cell.r)) {
+      if (cells.has(hexKey(nq, nr))) continue;
+      const dist = Math.max(Math.abs(nq), Math.abs(nr), Math.abs(nq + nr));
+      if (dist > maxRadius) continue;
+      // Probability of spawning decreases with distance
+      const spawnProb = 0.08 * (1 - dist / (maxRadius + 2));
+      if (Math.random() < spawnProb) {
+        toAdd.push([nq, nr]);
+      }
+    }
+  }
+  // Dedupe and add
+  const seen = new Set();
+  for (const [q, r] of toAdd) {
+    const k = hexKey(q, r);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    addCell(q, r, 'unspecified');
+  }
+
+  // Update counter
+  document.getElementById('cell-count').textContent = cells.size;
+  document.getElementById('tick-count').textContent = tick;
+}
+
+// ============================================================
+// Visual updates (per frame, independent of simulation tick)
+// ============================================================
+function updateVisuals(dt, now) {
+  for (const [key, cell] of cells) {
+    // Grow in animation
+    const age = (now - cell.spawnTime) / 1000;
+    const scale = Math.min(1, age * 2.5);
+    const eased = 1 - Math.pow(1 - scale, 3);
+    cell.mesh.scale.set(eased, eased, eased);
+    cell.towerGroup.scale.set(eased, eased, eased);
+
+    // Lerp color toward target fate color
+    cell.currentColor.lerp(cell.targetColor, dt * 2);
+    cell.material.color.copy(cell.currentColor);
+    cell.material.emissive.copy(cell.currentColor).multiplyScalar(0.15);
+
+    // Tower subtle bob
+    cell.pulsePhase += dt * 2.5;
+    cell.towerGroup.position.y = HEX_HEIGHT + Math.sin(cell.pulsePhase * 0.5) * 0.02;
+
+    // Tower flash when broadcasting
+    if (cell.towerFlashUntil && now < cell.towerFlashUntil) {
+      const remaining = (cell.towerFlashUntil - now) / 250;
+      cell.towerMat.emissive.copy(cell.targetColor).multiplyScalar(remaining * 1.5);
+    } else if (cell.towerFlashUntil) {
+      cell.towerMat.emissive.setHex(0x000000);
+      cell.towerFlashUntil = null;
+    }
+  }
+}
+
+// ============================================================
+// Seed: start with a single founder cell
+// ============================================================
+function seedGrid() {
+  addCell(0, 0, 'founder', true);
+  // A small cluster to get things rolling
+  for (const [dq, dr] of HEX_NEIGHBORS) {
+    addCell(dq, dr, 'unspecified');
+  }
+}
+
+function resetGrid() {
+  // Clear any in-flight blasts
+  for (const b of activeBlasts) {
+    for (const m of b.meshes) scene.remove(m);
+    for (const mat of b.materials) mat.dispose();
+  }
+  activeBlasts.length = 0;
+
+  for (const [, cell] of cells) {
+    scene.remove(cell.mesh);
+    scene.remove(cell.towerGroup);
+    cell.material.dispose();
+    cell.towerMat.dispose();
+  }
+  cells.clear();
+  tick = 0;
+  seedGrid();
+}
+
+seedGrid();
+
+// ============================================================
+// Controls
+// ============================================================
+let paused = false;
+let speedMultiplier = 1;
+const SPEED_OPTIONS = [1, 2, 4, 0.5];
+let speedIndex = 0;
+
+document.getElementById('reset-btn').addEventListener('click', resetGrid);
+document.getElementById('pause-btn').addEventListener('click', (e) => {
+  paused = !paused;
+  e.target.textContent = paused ? 'Resume' : 'Pause';
+});
+document.getElementById('speed-btn').addEventListener('click', (e) => {
+  speedIndex = (speedIndex + 1) % SPEED_OPTIONS.length;
+  speedMultiplier = SPEED_OPTIONS[speedIndex];
+  e.target.textContent = `Speed: ${speedMultiplier}x`;
+});
+
+// Camera gentle orbit
+let cameraAngle = Math.PI / 4;
+const CAMERA_RADIUS = Math.sqrt(30 * 30 + 30 * 30);
+const CAMERA_HEIGHT = 30;
+
+// ============================================================
+// Animation loop
+// ============================================================
+let lastTime = performance.now();
+let simAccumulator = 0;
+const SIM_TICK_MS = 400;
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.1, (now - lastTime) / 1000);
+  lastTime = now;
+
+  if (!paused) {
+    simAccumulator += dt * 1000 * speedMultiplier;
+    while (simAccumulator >= SIM_TICK_MS) {
+      stepSimulation();
+      simAccumulator -= SIM_TICK_MS;
+    }
+    maybeFireBroadcasts(now);
+  }
+
+  updateVisuals(dt, now);
+  updateBlasts(now);
+
+  // Slow camera orbit for that RTS feel
+  cameraAngle += dt * 0.04;
+  camera.position.x = Math.cos(cameraAngle) * CAMERA_RADIUS;
+  camera.position.z = Math.sin(cameraAngle) * CAMERA_RADIUS;
+  camera.position.y = CAMERA_HEIGHT;
+  camera.lookAt(0, 0, 0);
+
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(animate);
+
+// Resize
+window.addEventListener('resize', () => {
+  const aspect = window.innerWidth / window.innerHeight;
+  camera.left = -frustumSize * aspect / 2;
+  camera.right = frustumSize * aspect / 2;
+  camera.top = frustumSize / 2;
+  camera.bottom = -frustumSize / 2;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>

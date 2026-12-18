@@ -78,11 +78,6 @@ DNA knows how to make every part. The order of the build is written nowhere.
 
 > Werdenfaltung: a process that creates space for its future self
 
-:::figure werdenfaltung.html
-
-
-:::figure descent.html
-
 
 ## Every Cell
 
