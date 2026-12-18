@@ -1,4 +1,88 @@
-# Theory of development
+# Development - Something builds itself
+
+## Problem
+
+Let's say your task is to build a human robot. A pretty hard problem to begin with, but what if we tack on the requirement, that
+all you can build is a very small starting cube. A little cube that you can then put into the world and over time will then unfold
+into a full size robot. 
+
+That is a crazy task. 
+
+It is an amazing remarkable thing yet it happens every day across all life on this planet. 
+
+Each of us started this way. A zygote, one cell with a nucleus and entire genome and some cytoplasm. That is it.
+
+In a regular engineering you could make plans and then have people assemble parts, monitor progress, review the whole thing.
+
+Everything that humans build has a builder and built. A building is built with people and a plan. Then they leave and the building
+is done but dead. It can't grow a new wing, it can't repair itself. Nothing.
+
+But in a human, not only does it need to grow on its own, it needs to coordinate the whole thing, yet there is no building foreman and as far as anyone
+knows there is no central plan.
+
+## What is in DNA and what isn't
+
+Side quest to talk a little bit about DNA. 
+
+There are still a lot of things we don't know about DNA. There seems to be very long stretches of DNA that don't do anything we are aware of. 
+A huge percentage of DNA is not currently known what its use is.
+
+ Only about 1-2% of your DNA codes for proteins.
+ 
+The smaller we percent we do know about codes for proteins. A protein at a high level is like a 3d printed object. Each one has a different shape and different capabilities. They can do incredible things and they are the main thing that cells are made of. 
+
+But as of now, there doesn't seem to be any exact blueprint for an entire exact person in DNA. 
+
+Well hold on what about traits like eye color. Eye color is a byproduct of the type of proteins used. So yes your DNA carries a what we call blue eyes, 
+we are naming an outcome of a process.
+
+There is no blue pigment in a blue eye at all.
+
+The proteins are essentially the same for everyone, but the system that produces the pigments in the eye for blue-eyed people just make less of the brown pigment, melanin, in the iris.
+
+Things like fingerprints are not in your DNA, identical twins don't share fingerprints even though they do share identical DNA.
+
+You can't look for the plans for a tooth. It doesn't exist anywhere. 
+
+
+## Everywhere and nowhere
+
+There are 8 billion people on the planet right now. So it seems nature can repeatedly and overall reliably build a human, but where is the plan?
+
+So how does this happen?
+
+Nature has figured out the ultimate composability and reuse problem. Given this number of proteins how can they be assembled into all the things that make up an organism.
+
+Flip it. 
+
+Teeth are the way they are because evolution discovered ways of producing teeth by composing an already-existing developmental machinery.
+
+
+Not just a tooth, but a type of tooth and many of them. Why here, why now?
+
+If we look at this from an information theory lens, where is that information? I don't think it is an exact blueprint, like this tooth, in these dimensions, I think it is like generation rules, it is now
+time to build a tooth, keep going until these conditions are met, but still where does that information live?
+
+I think it is that you have gone through some internal search space, but in some sense it has to exist. I have been using the everywhere and nowhere line, but two zygotes with the same DNA will produce very close matches. So in the system there is information that while doesn't say how or when to build a tooth, does
+
+That is crazy
+The problem
+
+As well as all of everything is just a collection of cells. Even if there was a blueprint, who would own it? Manage it? Make sure things are on track? No one cell can see the whole picture. It doesn't work.
+
+Development is progressive construction and restriction of reachable state space.
+
+What's missing from DNA is not the knowledge of how to build the components but the sequencing.
+
+## Werdenfaltung
+
+> Werdenfaltung: a process that creates space for its future self
+
+:::figure werdenfaltung.html
+
+
+:::figure descent.html
+
 
 ## Every Cell
 
