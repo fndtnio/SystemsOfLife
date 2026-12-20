@@ -25,16 +25,14 @@ knows there is no central plan.
 Side quest to talk a little bit about DNA. 
 
 There are still a lot of things we don't know about DNA. There seems to be very long stretches of DNA that don't do anything we are aware of. 
-A huge percentage of DNA is not currently known what its use is.
 
- Only about 1-2% of your DNA codes for proteins.
+A huge percentage of DNA is not currently known what its use is.
  
-The smaller we percent we do know about codes for proteins. A protein at a high level is like a 3d printed object. Each one has a different shape and different capabilities. They can do incredible things and they are the main thing that cells are made of. 
+The smaller  percent we do know about codes for proteins  about 1-2%. A protein at a high level is like a 3d printed object. Each one has a different shape and different capabilities. They can do incredible things and they are the main thing that cells are made of. 
 
 But as of now, there doesn't seem to be any exact blueprint for an entire exact person in DNA. 
 
-Well hold on what about traits like eye color. Eye color is a byproduct of the type of proteins used. So yes your DNA carries a what we call blue eyes, 
-we are naming an outcome of a process.
+Well hold on what about traits like eye color. Eye color is a byproduct of the type of proteins used. 
 
 There is no blue pigment in a blue eye at all.
 
@@ -43,7 +41,6 @@ The proteins are essentially the same for everyone, but the system that produces
 Things like fingerprints are not in your DNA, identical twins don't share fingerprints even though they do share identical DNA.
 
 You can't look for the plans for a tooth. It doesn't exist anywhere. 
-
 
 ## Everywhere and nowhere
 
@@ -57,29 +54,26 @@ Flip it.
 
 Teeth are the way they are because evolution discovered ways of producing teeth by composing an already-existing developmental machinery.
 
-
 Not just a tooth, but a type of tooth and many of them. Why here, why now?
 
-If we look at this from an information theory lens, where is that information? I don't think it is an exact blueprint, like this tooth, in these dimensions, I think it is like generation rules, it is now
-time to build a tooth, keep going until these conditions are met, but still where does that information live?
+If we look at this from an information theory lens, where is that information? There isn't an  exact blueprint, like this tooth, in these dimensions,but a generation rules, it is now time to build a tooth, keep going until these conditions are met, but still where does that information live?
 
 I think it is that you have gone through some internal search space, but in some sense it has to exist. I have been using the everywhere and nowhere line, but two zygotes with the same DNA will produce very close matches. So in the system there is information that while doesn't say how or when to build a tooth, does
-
-That is crazy
-The problem
 
 As well as all of everything is just a collection of cells. Even if there was a blueprint, who would own it? Manage it? Make sure things are on track? No one cell can see the whole picture. It doesn't work.
 
 Development is progressive construction and restriction of reachable state space.
 
-DNA knows how to make every part. The order of the build is written nowhere.
+DNA knows how to make every part. The order of the build is written nowhere and unfolds as a part of the process.
 
 ## Werdenfaltung
 
 > Werdenfaltung: a process that creates space for its future self
 
+Werdenfaltung, in its stronger form, would describe processes where the future is progressively made accessible by the construction of the present.
 
-## Every Cell
+Werdenfaltung requires not only recursive construction, but recursive differentiation: distinctions produced by the process become conditions from which further distinctions can be produced.
+
 
 Every cell can play a certain song. These are the key presses on the giant piano we call DNA. Some keys can oscillate just like a regular song.
 
@@ -99,6 +93,14 @@ it there.
 
  well maybe we do have some answers but yeah if you take a cell out of place the others
   can sing it into joining the choir
+
+## Size
+
+Open question in biology. How do you control the size of things? No one is in charge. How do you get a bunch of cells to stop growing at a certain point?
+
+In some ways it sounds simple, cells keep dividing but when and why do they stop? This is still an open question in biology.
+
+
 
 ## Open questions
 
