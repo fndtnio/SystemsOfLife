@@ -66,8 +66,26 @@ The nine requirements:
 9. Work from day one.
 
 
+# So what do you do
+
+With a lot of complex problems there is often not one single solution. You need to break it up into multiple things.
+
+So in this case layers of security.
+
+## Physical Perimeter security
+
+ Physical and chemical barriers 
+ Perimeter security 
+ Skin, mucus, cilia, stomach acid, antimicrobial substances 
 
 
-# Passive Immune
+##  Innate immunity 
 
-# Active Immune
+ Built-in detection and response | Macrophages, neutrophils, natural killer cells, complement, inflammation |
+
+## Adaptive immunity 
+
+Specific recognition and acquired memory | B cells, T cells, antibodies, memory cells |
+
+
+
