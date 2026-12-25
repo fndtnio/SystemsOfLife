@@ -77,6 +77,7 @@ Type 2 on the other hand, is a feedback loop. Various cells respond less and les
 
 There is a lot of places to start discussing biology. We can go the whole DNA route, but the point of this book is that what we really care about is the higher level systems. Those higher level systems are built of the platform we call cells.
 
+How do trillions of individually living things cooperate to create a human being
 
 # Where we are going
 

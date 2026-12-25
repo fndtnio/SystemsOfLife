@@ -140,6 +140,8 @@ Not only take in food and water but filter out the useful parts.
 - Airways: Cells manufacture and operate a cleaning system.
 - Deep lungs: Cells physically patrol the surface.
 
+:::laufbild boundary
+
 ##  Innate immunity 
 
  Built-in detection and response | Macrophages, neutrophils, natural killer cells, complement, inflammation |

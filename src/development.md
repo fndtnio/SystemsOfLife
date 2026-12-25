@@ -74,7 +74,6 @@ Werdenfaltung, in its stronger form, would describe processes where the future i
 
 Werdenfaltung requires not only recursive construction, but recursive differentiation: distinctions produced by the process become conditions from which further distinctions can be produced.
 
-
 Every cell can play a certain song. These are the key presses on the giant piano we call DNA. Some keys can oscillate just like a regular song.
 
 Outside signals and division control the song played. As well as locking down some keys, so they can no longer be played.
@@ -176,3 +175,17 @@ or the absence of a signal?**
 
 "Development is the ordering of songs" is true of anything that develops. **What
 result, if we saw it, would mean the song picture is the wrong picture?**
+
+### 4. One Becomes Many
+
+Replication, division, and the logistical insanity of exponential growth.
+
+### 5. Becoming Different
+
+How cells with substantially the same genetic information develop radically different identities.
+
+### 6. Knowing Where You Are
+
+Spatial information, gradients, neighboring cells, mechanical forces, and the emergence of structure.
+
+### 7. Knowing When to Stop
